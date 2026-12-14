@@ -23,6 +23,7 @@ import {
   type StrengthSignals,
 } from "./structural-detectors.js"
 import { checkElicitedMaterial } from "./elicitedMaterial.js"
+import { normalizeTypography } from "./typography.js"
 
 export type Tier = "green" | "yellow" | "orange" | "red"
 
@@ -498,7 +499,7 @@ const TIER_SUMMARY: Record<Tier, string> = {
 }
 
 function normalizeWord(word: string): string {
-  return word.trim().toLowerCase()
+  return normalizeTypography(word).trim().toLowerCase()
 }
 
 /** Compiles the user's extra banned words into entries shaped like corpus
@@ -521,7 +522,7 @@ function compileCustomBannedEntries(extraBannedWords: string[], allowedSet: Set<
       confidence: "red",
       lifecycle: "live",
       strength: HARD_BAN_STRENGTH,
-      regex: compilePhrase(term),
+      regex: compilePhrase(normalizeTypography(term)),
     })
   }
   return entries
@@ -543,7 +544,9 @@ export function auditText(text: string, options: AuditOptions = {}): AuditResult
   // Blanked in place (not deleted), so it stays the same length as `text`:
   // every offset computed below is still a valid index into the original
   // string, see blankOut.
-  const cleanedText = stripMarkdownCode(text)
+  // Typographic quotes are folded to ASCII (same length, so offsets hold) so
+  // that patterns written as `it'?s` also catch pasted "it’s".
+  const cleanedText = normalizeTypography(stripMarkdownCode(text))
   const wordCount = countWords(cleanedText)
 
   if (!wordCount) {
