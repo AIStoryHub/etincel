@@ -91,6 +91,7 @@ interface CompiledEntry {
   regex: RegExp
   replacementHint?: string
   note?: string
+  minPer1000Words?: number
 }
 
 /** Registers the "audit_text" tool accepts, matching server.ts's input schema. */
@@ -344,6 +345,7 @@ function getCompiledEntries(): CompiledEntry[] {
     lifecycle: p.lifecycle ?? "live",
     strength: p.strength,
     regex: p.regex,
+    minPer1000Words: p.minPer1000Words,
   }))
 
   compiledEntries = [...hardEntries, ...softEntries, ...structuralEntries]
@@ -600,7 +602,10 @@ export function auditText(text: string, options: AuditOptions = {}): AuditResult
       if (m[0].length === 0) entry.regex.lastIndex++
     }
     if (matches.length > 0) {
-      const scored = entry.confidence === "red" || matches.length >= OVERUSE_THRESHOLD
+      const scored =
+        entry.minPer1000Words != null
+          ? matches.length >= OVERUSE_THRESHOLD && (matches.length * 1000) / wordCount >= entry.minPer1000Words
+          : entry.confidence === "red" || matches.length >= OVERUSE_THRESHOLD
       findings.push({
         term: entry.term,
         category: entry.category,
