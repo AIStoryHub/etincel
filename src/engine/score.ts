@@ -23,6 +23,7 @@ import {
   type StrengthSignals,
 } from "./structural-detectors.js"
 import { checkElicitedMaterial } from "./elicitedMaterial.js"
+import { normalizeTypography } from "./typography.js"
 
 export type Tier = "green" | "yellow" | "orange" | "red"
 
@@ -90,6 +91,7 @@ interface CompiledEntry {
   regex: RegExp
   replacementHint?: string
   note?: string
+  minPer1000Words?: number
 }
 
 /** Registers the "audit_text" tool accepts, matching server.ts's input schema. */
@@ -129,6 +131,11 @@ const REGISTER_DETECTOR_SUPPRESSIONS: Partial<Record<Register, string[]>> = {
   // headers are legitimate structure the same way. markdown-bold-in-prose
   // again showed real separation (lift 3.9) and was not suppressed.
   essay: ["markdown-heading-leak"],
+  // rather-than-pivot's density gate (2+ uses, 2+ per 1,000 words) means
+  // nothing in a 150-word email: two uses clear it by a factor of five.
+  // On the email corpus it raised one human email from 0 to 33 and lowered
+  // pooled AUC (0.558 to 0.546), so email doesn't run it.
+  email: ["rather-than-pivot"],
 }
 
 /** Dictionary terms that measurably fire *more* on real human writing than
@@ -343,6 +350,7 @@ function getCompiledEntries(): CompiledEntry[] {
     lifecycle: p.lifecycle ?? "live",
     strength: p.strength,
     regex: p.regex,
+    minPer1000Words: p.minPer1000Words,
   }))
 
   compiledEntries = [...hardEntries, ...softEntries, ...structuralEntries]
@@ -498,7 +506,7 @@ const TIER_SUMMARY: Record<Tier, string> = {
 }
 
 function normalizeWord(word: string): string {
-  return word.trim().toLowerCase()
+  return normalizeTypography(word).trim().toLowerCase()
 }
 
 /** Compiles the user's extra banned words into entries shaped like corpus
@@ -521,7 +529,7 @@ function compileCustomBannedEntries(extraBannedWords: string[], allowedSet: Set<
       confidence: "red",
       lifecycle: "live",
       strength: HARD_BAN_STRENGTH,
-      regex: compilePhrase(term),
+      regex: compilePhrase(normalizeTypography(term)),
     })
   }
   return entries
@@ -543,7 +551,9 @@ export function auditText(text: string, options: AuditOptions = {}): AuditResult
   // Blanked in place (not deleted), so it stays the same length as `text`:
   // every offset computed below is still a valid index into the original
   // string, see blankOut.
-  const cleanedText = stripMarkdownCode(text)
+  // Typographic quotes are folded to ASCII (same length, so offsets hold) so
+  // that patterns written as `it'?s` also catch pasted "it’s".
+  const cleanedText = normalizeTypography(stripMarkdownCode(text))
   const wordCount = countWords(cleanedText)
 
   if (!wordCount) {
@@ -597,7 +607,10 @@ export function auditText(text: string, options: AuditOptions = {}): AuditResult
       if (m[0].length === 0) entry.regex.lastIndex++
     }
     if (matches.length > 0) {
-      const scored = entry.confidence === "red" || matches.length >= OVERUSE_THRESHOLD
+      const scored =
+        entry.minPer1000Words != null
+          ? matches.length >= OVERUSE_THRESHOLD && (matches.length * 1000) / wordCount >= entry.minPer1000Words
+          : entry.confidence === "red" || matches.length >= OVERUSE_THRESHOLD
       findings.push({
         term: entry.term,
         category: entry.category,

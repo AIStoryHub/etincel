@@ -25,6 +25,11 @@ export interface StructuralPattern {
   strength: number
   lifecycle?: Lifecycle
   regex: RegExp
+  /** When set, the pattern only scores once it is both repeated (two or
+   * more matches) and dense: at least this many matches per 1,000 words.
+   * For constructions every writer uses now and then ("rather than") where
+   * the tell is how often they show up, not that they show up at all. */
+  minPer1000Words?: number
 }
 
 export const STRUCTURAL_PATTERNS: StructuralPattern[] = [
@@ -354,6 +359,93 @@ export const STRUCTURAL_PATTERNS: StructuralPattern[] = [
     strength: 40,
     regex:
       /\(\s*(?:and\s+)?(?:increasingly|notably|importantly|crucially|interestingly|perhaps)[,]?\s+[^)]{3,60}\)|\(\s*or\s+more\s+(?:precisely|accurately|specifically)[,]?\s+[^)]{3,60}\)|\(\s*though\s+to\s+be\s+fair[,]?\s+[^)]{3,60}\)|\(\s*at\s+least\s+(?:in\s+)?(?:theory|principle|part)[,]?\s+[^)]{0,60}\)/gi,
+  },
+  // -------------------------------------------------------------------------
+  // 2026 pack. Shapes that 2025-26 model prose leans on and the 2024-era
+  // corpus above doesn't cover. Sources and the measurement behind each
+  // weight are in src/data/SOURCES.md ("2026 pack").
+  // -------------------------------------------------------------------------
+  {
+    id: "rather-than-pivot",
+    term: "Y rather than X (dense)",
+    category: "Sentence patterns",
+    subcategory: "Contrastive pivot",
+    confidence: "orange",
+    strength: 55,
+    // The most common current form of not-X-but-Y (Antislop). Every writer
+    // says "rather than" sometimes, so it only scores at two or more uses
+    // and at least 2 per 1,000 words; human pieces in the assay corpora
+    // almost never reach that, model pieces usually do.
+    regex: /\brather than\b/gi,
+    minPer1000Words: 2,
+  },
+  {
+    id: "was-never-x-it-was-y",
+    term: "It was never about X. It was Y.",
+    category: "Sentence patterns",
+    subcategory: "Contrastive negation",
+    confidence: "red",
+    strength: 75,
+    regex:
+      /\b(?:was|is|were|are|has)\s+never\s+(?:been\s+)?(?:really\s+)?(?:about|just|only)\b[^.!?\n]{1,60}[.;]\s+(?:it|this|that|they)\s+(?:was|is|were|are)\b/gi,
+  },
+  {
+    id: "no-no-just",
+    term: "No X. No Y. Just Z.",
+    category: "Sentence patterns",
+    subcategory: "Staccato reveal",
+    confidence: "red",
+    strength: 75,
+    regex: /\bNo\s+(?!,)[^.!?\n,]{1,25}\.\s+No\s+(?!,)[^.!?\n,]{1,25}\.\s+Just\s+[^.!?\n]{1,40}[.!]/gi,
+  },
+  {
+    id: "interpretive-hedge",
+    term: 'Interpretive hedge ("should be seen as", "does not by itself")',
+    category: "Rhetorical & structural moves",
+    subcategory: "Interpretive hedging",
+    confidence: "orange",
+    strength: 55,
+    // Wikipedia's Signs of AI writing (Dec 2026 revision) lists these
+    // framing hedges among the most common current tells. Orange: one is
+    // ordinary academic prose, two or more in a piece is the habit. The
+    // passive "be" is required: "should read as follows" is literal.
+    regex:
+      /\b(?:should|must|can|could|might)\s+be\s+(?:seen|read|understood|treated|viewed|framed|thought of)\s+as\b|\b(?:is|are)\s+(?:best|better)\s+(?:seen|read|understood|treated|viewed|framed|thought of)\s+as\b|\bdoes(?:n't| not)\s+(?:by itself|on its own)\b|\b(?:is|are|was|were)\s+less\s+(?:about|a matter of)\s+[^.!?\n]{1,40}?\s+than\b/gi,
+  },
+  {
+    id: "self-question-beat",
+    term: 'Self-question beat ("And honestly?", "The result?")',
+    category: "Rhetorical & structural moves",
+    subcategory: "Self-answered question",
+    confidence: "red",
+    strength: 60,
+    // A one- or two-word question the writer answers in the next breath.
+    // Matched only against a closed list of nouns, sentence-initial.
+    regex:
+      /(?:^|(?<=[.!?]["']?\s))(?:(?:And|But|So)\s+)?(?:the\s+)?(?:honestly|result|catch|answer|kicker|twist|truth|upshot|takeaway|irony|verdict|outcome)\?\s+["']?[A-Z]/gim,
+  },
+  {
+    id: "fragment-run",
+    term: "Run of three or more sentence fragments",
+    category: "Sentence patterns",
+    subcategory: "Staccato fragments",
+    confidence: "orange",
+    strength: 50,
+    // Three sentences in a row of three words or fewer, inside one
+    // paragraph ("Faster. Cheaper. Fewer handoffs."). Orange, so one run
+    // reads as style; the tell is using it as a closer again and again.
+    regex:
+      /(?:^|(?<=[.!?]["']?[ \t]))(?:[A-Z][\w'-]*(?:,?[ \t]+[\w'-]+){0,2}[.!?][ \t]+){2}[A-Z][\w'-]*(?:,?[ \t]+[\w'-]+){0,2}[.!?](?=\s|$)/gm,
+  },
+  {
+    id: "plain-statement-aside",
+    term: 'Announcing plainness ("worth stating plainly", "put plainly")',
+    category: "Rhetorical & structural moves",
+    subcategory: "Throat-clearing aside",
+    confidence: "orange",
+    strength: 50,
+    regex:
+      /\bworth\s+(?:stating|saying|naming|repeating|sitting with|spelling out)\b(?:\s+(?:plainly|clearly|directly|explicitly|out loud))?|\b(?:stated|said|put)\s+plainly\b/gi,
   },
 ]
 

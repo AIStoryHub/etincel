@@ -627,3 +627,40 @@ JP owns both the source skills and the source SaaS product.
   keep their original per-pattern strength from `structural-patterns.ts`.
   If the full corpus is pulled in later, swap in real per-term
   `strength_score` values for finer-grained scoring.
+
+## 2026-12-14: curly-quote folding and the 2026 tells pack
+
+- **Curly quotes.** Every pattern was written against straight quotes, so
+  pasted text ("It’s not just X, it’s Y") matched nothing. `auditText`
+  now folds typographic quotes to ASCII first (`src/engine/typography.ts`,
+  one code unit for one, so offsets are unchanged). In the assay corpora
+  only human documents used curly quotes (22 of them), so the old engine
+  was quietly easier on typographic human text; after the fix blog AUC
+  moves 0.8195 to 0.816 and the rest are unchanged. That small drop is
+  the confound going away, not a regression.
+- **2026 pack sources.** Antislop (not-X-but-Y as the signature move, "Y
+  rather than X" its current form); Wikipedia "Signs of AI writing", Dec
+  2026 revision (interpretive hedges); Sam Kriss, NYT Magazine, and
+  Outblox (fragment runs, "No X. No Y. Just Z.", self-answered question
+  beats); ScriptGrain SGR-008 (2025-26 vocabulary risers: underexplored,
+  structurally); practitioner reports on Hacker News (load-bearing,
+  "worth stating plainly"). Full citations are in the Dec 2026 Etincel
+  review doc.
+- **Weights.** New red shapes use the existing red strength (75, or 60
+  for the self-question beat). Orange shapes use 50-55 and only score on
+  a second hit, as before. `rather-than-pivot` adds a density gate
+  (`minPer1000Words: 2`): in the corpora, human pieces with two or more
+  uses almost always sit at 1 per 1,000 words, model pieces at 2-8. It is
+  suppressed for `email`, where two uses in 150 words clear any density
+  bar (it raised one human email from 0 to 33 and lowered email AUC).
+- **Measured** with assay's corpora against the local build, pooled AUC
+  before to after: docs 0.7352 to 0.8352, blog 0.8195 to 0.8695, memo
+  0.9094 to 0.9583, essay 0.9002 to 0.9410, general 0.7509 to 0.8181
+  (local method; the baseline file's 0.7483 came from the CI clone), email
+  0.5581 unchanged. Human false-positive rate at the shipped red threshold
+  (55) is unchanged in every register (docs 14%, blog 28%, memo 40%, essay
+  54%, general 54%, email 0%). One human blog post rose from 14 to 42.
+- **Caveat.** The density gate and the riser words were checked against
+  the same corpora they are scored on, and the AI corpora's generator is
+  still unrecorded, so these AUC gains are optimistic. The held-out,
+  multi-generator eval (review item 4) is still the real test.
