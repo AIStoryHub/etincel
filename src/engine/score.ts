@@ -131,6 +131,11 @@ const REGISTER_DETECTOR_SUPPRESSIONS: Partial<Record<Register, string[]>> = {
   // headers are legitimate structure the same way. markdown-bold-in-prose
   // again showed real separation (lift 3.9) and was not suppressed.
   essay: ["markdown-heading-leak"],
+  // rather-than-pivot's density gate (2+ uses, 2+ per 1,000 words) means
+  // nothing in a 150-word email: two uses clear it by a factor of five.
+  // On the email corpus it raised one human email from 0 to 33 and lowered
+  // pooled AUC (0.558 to 0.546), so email doesn't run it.
+  email: ["rather-than-pivot"],
 }
 
 /** Dictionary terms that measurably fire *more* on real human writing than
