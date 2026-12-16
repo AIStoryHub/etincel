@@ -3,6 +3,13 @@ name: Publish
 on:
   push:
     tags: ["v*"] # e.g. v0.9.2 — must match the version in package.json and server.json
+  # Re-run a release by hand, e.g. when npm took the package but the MCP
+  # Registry step failed. Steps that are already done are skipped.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to publish, e.g. v0.10.2"
+        required: true
 
 jobs:
   publish:
@@ -13,6 +20,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -25,8 +34,10 @@ jobs:
         run: npm ci
 
       - name: Verify tag matches package.json version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          TAG_VERSION="${GITHUB_REF#refs/tags/v}"
+          TAG_VERSION="${TAG#v}"
           PKG_VERSION="$(node -p "require('./package.json').version")"
           if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
             echo "Tag v$TAG_VERSION does not match package.json version $PKG_VERSION"
@@ -50,9 +61,33 @@ jobs:
       ### Publish underlying npm package:
 
       - name: Publish package to npm
-        run: npm publish
+        run: |
+          NAME="$(node -p "require('./package.json').name")"
+          VERSION="$(node -p "require('./package.json').version")"
+          if npm view "$NAME@$VERSION" version --prefer-online >/dev/null 2>&1; then
+            echo "$NAME@$VERSION is already on npm; skipping publish."
+          else
+            npm publish
+          fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      # npm can take several minutes to serve a new version, and the MCP
+      # Registry refuses to register one it can't see yet.
+      - name: Wait for npm to serve the new version
+        run: |
+          NAME="$(node -p "require('./package.json').name")"
+          VERSION="$(node -p "require('./package.json').version")"
+          for i in $(seq 1 40); do
+            if npm view "$NAME@$VERSION" version --prefer-online >/dev/null 2>&1; then
+              echo "$NAME@$VERSION is live on npm."
+              exit 0
+            fi
+            echo "Waiting for $NAME@$VERSION on npm (attempt $i/40)..."
+            sleep 30
+          done
+          echo "$NAME@$VERSION still not on npm after 20 minutes."
+          exit 1
 
       ### Publish MCP server entry:
 
